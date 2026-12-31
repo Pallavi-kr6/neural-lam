@@ -693,6 +693,61 @@ def test_ignored_graph_efm_options_warn(
 
 
 @pytest.mark.parametrize(
+    "model_name,predictor_class,graph_name",
+    [
+        ("graph_efm", GraphEFM, "hierarchical"),
+        ("graph_efm_ms", GraphEFMMultiScale, "1level"),
+    ],
+)
+@pytest.mark.parametrize(
+    "flag,value,expect_warning",
+    [
+        ("val_steps_to_log", [1, 2], True),
+        ("train_steps_to_log", [2], True),
+        (None, None, False),
+    ],
+)
+def test_graph_efm_step_logging_options_warn(
+    model_name,
+    predictor_class,
+    graph_name,
+    flag,
+    value,
+    expect_warning,
+    monkeypatch,
+):
+    """Warn when per-step loss logging is requested for Graph-EFM."""
+    # Standard library
+    from unittest.mock import Mock
+
+    # First-party
+    from neural_lam import train_model
+
+    datastore, config = _datastore_and_config(graph_name)
+    args = train_model.build_parser().parse_args(
+        ["--config_path", "unused.yaml"]
+    )
+    args.model = model_name
+    args.graph = graph_name
+    args.hidden_dim = 4
+
+    if flag is not None:
+        setattr(args, flag, value)
+
+    warning = Mock()
+    monkeypatch.setattr(train_model.logger, "warning", warning)
+
+    build_predictor(predictor_class, args, config, datastore)
+
+    if expect_warning:
+        warning.assert_called_once()
+        assert flag in warning.call_args.args[1] == flag
+        assert "per-step loss logging" in warning.call_args.args[0]
+    else:
+        warning.assert_not_called()
+
+
+@pytest.mark.parametrize(
     "model_name,graph_name",
     [
         ("graph_efm", "hierarchical"),
@@ -922,7 +977,9 @@ def test_loading_graph_efm_uses_current_run_settings(
     )
     assert evaluated.hparams.args.latent_dim == 8
     assert result.checkpoint_path is not None
-    warning.assert_not_called()
+    warning.assert_called_once()
+    assert warning.call_args.args[1] == "val_steps_to_log"
+    assert "per-step loss logging" in warning.call_args.args[0]
     expect_unused_prior = mode is None and kl_beta == 0 and crps_weight == 0
     strategy.assert_called_once_with(
         1, 1, find_unused_parameters=expect_unused_prior
