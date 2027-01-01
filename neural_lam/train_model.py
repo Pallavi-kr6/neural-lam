@@ -145,6 +145,7 @@ def build_graph_efm_predictor(
         )
     }
     ignored["loss"] = TrainRunConfig().loss
+
     for name, default in ignored.items():
         if getattr(args, name, default) != default:
             logger.warning(
@@ -152,12 +153,27 @@ def build_graph_efm_predictor(
                 "Graph-EFM CLI options instead.",
                 name,
             )
+
+    training_defaults = TrainRunConfig()
+
+    for name in ("val_steps_to_log", "train_steps_to_log"):
+        default = getattr(training_defaults, name)
+        value = getattr(args, name, default)
+
+        if value != default:
+            logger.warning(
+                "--{} has no effect for Graph-EFM because "
+                "per-step loss logging is not supported.",
+                name,
+            )
+
     layers = {
         f"{part}_{prefix}_layers": getattr(
             args, f"{part}_layers", getattr(defaults, f"{part}_layers")
         )
         for part in ("prior", "encoder", "decoder")
     }
+
     return predictor_class(
         datastore=datastore,
         graph_name=args.graph,
