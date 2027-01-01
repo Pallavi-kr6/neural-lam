@@ -741,7 +741,7 @@ def test_graph_efm_step_logging_options_warn(
 
     if expect_warning:
         warning.assert_called_once()
-        assert flag in warning.call_args.args[1] == flag
+        assert warning.call_args.args[1] == flag
         assert "per-step loss logging" in warning.call_args.args[0]
     else:
         warning.assert_not_called()
